@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ค้นหาใบงาน</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ===== ตั้งค่า: ใส่ 2 ค่านี้ (ดูคู่มือ) ===== */
+</style>
+<script>
+const LIFF_ID = "ใส่ LIFF ID";                 // เช่น 2006123456-AbCdEfGh
+const API_URL = "https://script.google.com/macros/s/AKfycbwiPKvNG9EBjsxcqxhqOJRn8ZRkrNrLBrUjBJvEreUfplMz-JsQxXNNRa2hxUFh7x-w4g/exec"; // https://script.google.com/macros/s/…/exec
+</script>
+<style>
+:root{--g:#06c755;--ink:#111;--mute:#666;--bg:#f4f5f7;--line:#e3e3e3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Sarabun,"Noto Sans Thai",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--g);color:#fff;padding:12px 16px;font-weight:700;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:500;opacity:.9;font-size:13px}
+main{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px #0001}
+.no{font-size:30px;font-weight:800;line-height:1.1}
+.chip{display:inline-block;border:1.5px solid #111;border-radius:7px;padding:0 7px;font-size:14px;font-weight:700;margin-left:6px;vertical-align:5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:15px;margin-top:8px}.kv span{color:var(--mute)}
+.s{display:flex;align-items:center;gap:10px;font-size:15px;padding:5px 0}
+.d{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:2.5px solid #d4d4d4;background:#fff;color:#999;flex:none}
+.s.ok .d{background:#22c55e;border-color:#22c55e;color:#fff}.s.now .d{border-color:#fb923c;color:#c2410c;box-shadow:0 0 0 4px #fb923c33}
+.s.now{font-weight:700}.s .w{margin-left:auto;font-size:12px;color:#888;font-weight:400;text-align:right}
+button,select,input,textarea{font:inherit}
+.big{width:100%;border:0;background:var(--g);color:#fff;border-radius:14px;padding:15px;font-size:19px;font-weight:800;line-height:1.3;cursor:pointer}
+.big small{display:block;font-size:14px;font-weight:500;opacity:.95}
+.big:disabled{background:#b8b8b8}
+.btn{width:100%;min-height:46px;border:1.5px solid #ccc;background:#fff;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;color:var(--ink)}
+.btn.r{border-color:#fca5a5;color:#b91c1c}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+select,input,textarea{min-height:46px;border:1.5px solid #ccc;border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);font-size:16px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.msg{padding:10px 12px;border-radius:12px;font-size:14px}
+.warn{background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412}
+.err{background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b}
+.info{background:#eff6ff;border:1.5px solid #93c5fd;color:#1e3a8a}
+.mu{color:var(--mute);font-size:13px}
+.tick{width:86px;height:86px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:48px;margin:20px auto 8px}
+.center{text-align:center}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.spin{width:36px;height:36px;border:4px solid #ddd;border-top-color:var(--g);border-radius:50%;margin:40px auto;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><span>ค้นหาใบงาน</span><small id="hName"></small></header>
+<main id="app"><div class="spin"></div></main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+{
+const app=document.getElementById("app");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=t=>t?new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+const fmtDue=u=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(u||"");if(!m)return u||"–";const d=new Date(+m[1],+m[2]-1,+m[3]),n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((d-t0)/864e5);
+  return d.toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"})+" ("+(k<0?"เลย "+(-k)+" วัน":k===0?"วันนี้":"อีก "+k+" วัน")+")"};
+const FOLDER=["EN-Aoo","EN-… (ดีไซเนอร์)","1.Laser"];
+let token="",me=null,cur=null,busy=false;
+/* เลขใบงานจากลิงก์: ?job=27-0001 (หรือใน liff.state) */
+function jobFromUrl(){
+  const p=new URLSearchParams(location.search);let j=p.get("job");
+  if(!j&&p.get("liff.state")){try{j=new URLSearchParams(decodeURIComponent(p.get("liff.state")).replace(/^[^?]*\?/,"")).get("job")}catch(e){}}
+  return(j||"").trim();
+}
+/* QR ที่สแกนได้: ลิงก์ ?job=… หรือเลขใบงานล้วน */
+const jobFromText=t=>{t=String(t||"").trim();const m=/[?&]job=([^&#\s]+)/.exec(t);if(m)return decodeURIComponent(m[1]);const n=/^[A-Za-z]{0,4}\d{1,4}[-_]\d{2,7}/.exec(t);return n?n[0]:t};
+async function api(action,data){
+  const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({action,idToken:token},data||{}))});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||"ผิดพลาด");return j;
+}
+const show=h=>{app.innerHTML=h;window.scrollTo(0,0)};
+const fail=e=>show(`<div class="msg err">⚠ ${esc(e&&e.message||e)}</div><button class="btn" id="again">ลองใหม่</button>`)||(document.getElementById("again").onclick=()=>location.reload());
+
+async function start(){
+  if(/ใส่/.test(LIFF_ID)||/ใส่/.test(API_URL))return show('<div class="msg warn">ยังไม่ได้ตั้งค่า LIFF_ID และ API_URL ในไฟล์นี้ (ดูคู่มือ)</div>');
+  try{await liff.init({liffId:LIFF_ID})}catch(e){return fail("เปิด LINE ไม่สำเร็จ: "+e.message)}
+  if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
+  token=liff.getIDToken();
+  try{me=await api("me")}catch(e){return fail(e)}
+  document.getElementById("hName").textContent=me.staff?me.staff.name+" · "+me.staff.dept:"";
+  if(!me.staff||!me.staff.ok)return regView();
+  const j=jobFromUrl();
+  j?openJob(j):homeView();
+}
+/* ---------- ลงทะเบียน ---------- */
+function regView(){
+  const s=me.staff;
+  show(`<div class="card"><b style="font-size:18px">${s?"รอหัวหน้าอนุมัติ":"ลงทะเบียนพนักงาน"}</b>
+   <div class="mu" style="margin:4px 0 10px">${s?"ส่งคำขอแล้ว เมื่อหัวหน้าอนุมัติในตาราง Staff จะกดได้ทันที · แก้ชื่อ/แผนกได้ด้านล่าง":"ลงทะเบียนครั้งเดียว หัวหน้าอนุมัติแล้วจึงกดได้ · กดได้เฉพาะขั้นของแผนกตัวเอง"}</div>
+   <div style="display:grid;gap:10px"><label>ชื่อ<input id="rn" maxlength="40" value="${esc(s?s.name:me.lineName)}"></label>
+   <label>แผนก<select id="rd"><option value="">เลือกแผนก</option>${me.depts.map(d=>`<option${s&&s.dept===d?" selected":""}>${esc(d)}</option>`).join("")}</select></label>
+   <button class="big" id="rgo">${s?"บันทึกการแก้ไข":"ส่งคำขอลงทะเบียน"}</button><div id="rmsg"></div>
+   ${s?'<button class="btn" id="rchk">🔄 ตรวจว่าอนุมัติแล้วหรือยัง</button>':""}</div></div>`);
+  document.getElementById("rgo").onclick=async()=>{
+    const n=document.getElementById("rn").value.trim(),d=document.getElementById("rd").value,m=document.getElementById("rmsg");
+    if(!n||!d){m.innerHTML='<div class="msg err">กรุณาใส่ชื่อและเลือกแผนก</div>';return}
+    try{me=await api("register",{name:n,dept:d});regView()}catch(e){m.innerHTML=`<div class="msg err">${esc(e.message)}</div>`}
+  };
+  const c=document.getElementById("rchk");if(c)c.onclick=()=>location.reload();
+}
+/* ---------- หน้าแรก (ไม่มีเลขใบงาน) ---------- */
+function homeView(){
+  show(`<div class="card center"><div style="font-size:44px">📷</div><b style="font-size:18px">สแกน QR ใบงาน</b><div class="mu">QR บนใบสั่งงาน หรือไฟล์ PDF QR</div></div>
+   <button class="big" id="scan">📷 สแกน QR</button>
+   <div class="card" style="display:grid;gap:8px"><label>หรือพิมพ์เลขใบงาน<input id="jn" inputmode="text" placeholder="เช่น 27-0001" autocapitalize="characters"></label><button class="btn" id="jgo">เปิดใบงาน</button></div>`);
+  document.getElementById("scan").onclick=scan;
+  const go=()=>{const v=document.getElementById("jn").value.trim();if(v)openJob(jobFromText(v))};
+  document.getElementById("jgo").onclick=go;document.getElementById("jn").onkeydown=e=>{if(e.key==="Enter")go()};
+}
+async function scan(){
+  try{const r=await liff.scanCodeV2();if(r&&r.value)openJob(jobFromText(r.value))}
+  catch(e){alertBox("สแกนไม่ได้ในเครื่องนี้ ให้ใช้กล้อง LINE สแกน หรือพิมพ์เลขใบงาน")}
+}
+function alertBox(t){const d=document.createElement("div");d.className="msg warn";d.textContent=t;app.prepend(d)}
+/* ---------- ใบงาน ---------- */
+async function openJob(id){
+  show('<div class="spin"></div>');
+  try{cur=await api("job",{job:id})}catch(e){return fail(e)}
+  jobView();
+}
+function jobView(note){
+  const j=cur,i=j.info||{},S=j.steps,c=j.cur,last={};
+  for(const h of j.history.slice().reverse())if(h.act!=="ยกเลิก")last[h.to]=h;
+  const steps=S.map((n,k)=>{const h=last[k],cls=k<c?"ok":k===c?"now":"";const w=k===c?(j.state&&j.state.step===c?"ตั้งแต่ "+fmt(j.state.at):(i.loc?"📁 "+esc(i.loc):"")):h&&k<c?esc(h.by)+" · "+fmt(h.at):"";
+    return `<div class="s ${cls}"><div class="d">${k<c?"✓":k+1}</div>${esc(n)}<span class="w">${w}</span></div>`}).join("");
+  const nx=Math.min(c+1,S.length-1),done=c>=S.length-1&&j.state&&j.state.step===c;
+  const opts=S.map((n,k)=>k>c?`<option value="${k}"${k===nx?" selected":""}>${esc(n)}</option>`:"").join("");
+  const deptOf=j.depts[c];
+  show(`${note||""}<div class="card"><div class="no">${esc(j.id)}${i.y?`<span class="chip">${esc(i.y)}</span>`:""}</div>
+    ${j.found?`<div class="kv"><span>ลูกค้า</span><b>${esc(i.c||"–")}</b><span>Due</span><b style="color:#c2410c">${esc(fmtDue(i.u))}</b>${i.lots?`<span>รอบส่ง</span><b>${esc(i.lots)}</b>`:""}${i.cj?'<span>สถานะ</span><b style="color:#15803d">✓ ปิด JOB แล้ว</b>':""}</div>`:'<div class="msg warn" style="margin-top:8px">ยังไม่มีข้อมูลใบงานนี้จากโปรแกรมบนคอม (กดได้ แต่ตรวจเลขให้ถูก)</div>'}</div>
+   <div class="card">${steps}</div>
+   ${j.can?`${c<S.length-1?`<button class="big" id="go">✓ เสร็จ ${esc(S[c])}<small id="goTo">ส่งต่อไป → ${esc(S[nx])}</small></button>
+     <label>ส่งไปขั้นอื่น (ข้ามขั้น)<select id="to">${opts}</select></label>`:'<div class="msg info">ใบงานอยู่ขั้นสุดท้ายแล้ว</div>'}
+     <div class="row2"><button class="btn r" id="back"${c===0?" disabled":""}>↩ ส่งกลับ (มีปัญหา)</button><button class="btn" id="rf">🔄 รีเฟรช</button></div>`
+    :`<div class="msg info">ขั้นตอนตอนนี้: <b>${esc(S[c])}</b> เป็นของแผนก <b>${esc(deptOf)}</b> · คุณอยู่แผนก ${esc(j.staff?j.staff.dept:"-")} จึงกดไม่ได้</div><button class="btn" id="rf">🔄 รีเฟรช</button>`}
+   ${j.undo?'<button class="btn" id="undo">↩ ยกเลิกรายการล่าสุดของฉัน (กดผิด)</button>':""}
+   <button class="btn" id="next">📷 สแกนใบต่อไป</button>
+   <div class="who">กดในชื่อ <b>${esc(j.staff?j.staff.name:"")}</b> · แผนก ${esc(j.staff?j.staff.dept:"")}</div>`);
+  const $=id=>document.getElementById(id);
+  if($("to"))$("to").onchange=()=>{$("goTo").textContent="ส่งต่อไป → "+S[+$("to").value]};
+  if($("go"))$("go").onclick=()=>doMove(+$("to").value,"");
+  if($("back"))$("back").onclick=backView;
+  $("rf").onclick=()=>openJob(j.id);$("next").onclick=scan;
+  if($("undo"))$("undo").onclick=async()=>{if(busy)return;busy=true;try{cur=await api("undo",{job:j.id});jobView('<div class="msg info">ยกเลิกแล้ว</div>')}catch(e){alertBox(e.message)}busy=false};
+}
+function backView(){
+  const j=cur,S=j.steps,c=j.cur;
+  show(`<div class="card"><b style="font-size:18px">↩ ส่งกลับ ${esc(j.id)}</b><div class="mu">จาก ${esc(S[c])}</div>
+   <div style="display:grid;gap:10px;margin-top:10px"><label>ส่งกลับไปขั้น<select id="bt">${S.map((n,k)=>k<c?`<option value="${k}"${k===c-1?" selected":""}>${esc(n)}</option>`:"").join("")}</select></label>
+   <label>เหตุผล (ต้องใส่)<textarea id="bn" maxlength="200" placeholder="เช่น ขนาดไม่ตรงแบบ / รอยเชื่อมไม่สมบูรณ์"></textarea></label>
+   <button class="big" id="bgo" style="background:#dc2626">ยืนยันส่งกลับ</button><button class="btn" id="bno">ยกเลิก</button></div></div>`);
+  document.getElementById("bno").onclick=()=>jobView();
+  document.getElementById("bgo").onclick=()=>{const n=document.getElementById("bn").value.trim();if(!n){alertBox("กรุณาใส่เหตุผล");return}doMove(+document.getElementById("bt").value,n)};
+}
+async function doMove(to,note){
+  if(busy)return;busy=true;const from=cur.cur,S=cur.steps,id=cur.id;
+  show('<div class="spin"></div>');
+  try{cur=await api("move",{job:id,from,to,note})}catch(e){busy=false;await openJob(id);alertBox(e.message);return}
+  busy=false;
+  const folder=to<=2&&from<2?`<div class="msg warn" style="text-align:left">📁 อย่าลืมย้ายโฟลเดอร์ใบงานไป <b>${esc(FOLDER[to])}</b> ด้วย (ถ้ายังไม่ย้าย โปรแกรมบนคอมจะเตือน)</div>`:"";
+  show(`<div class="center"><div class="tick">✓</div><div style="font-size:22px;font-weight:800">บันทึกแล้ว</div>
+   <div style="font-size:17px">${esc(id)} · ${esc(S[from])} → <b>${esc(S[to])}</b></div><div class="mu">โดย ${esc(cur.staff?cur.staff.name:"")} · ${fmt(Date.now())}</div></div>
+   ${note?`<div class="msg info">เหตุผล: ${esc(note)}</div>`:""}${folder}
+   <button class="big" id="next">📷 สแกนใบต่อไป</button>
+   <button class="btn" id="undo">↩ ยกเลิก (กดผิด) ภายใน 10 นาที</button><button class="btn" id="view">ดูใบงานนี้</button>`);
+  document.getElementById("next").onclick=scan;document.getElementById("view").onclick=()=>jobView();
+  document.getElementById("undo").onclick=async()=>{if(busy)return;busy=true;try{cur=await api("undo",{job:id});jobView('<div class="msg info">ยกเลิกแล้ว กลับเป็น '+esc(S[cur.cur])+'</div>')}catch(e){alertBox(e.message)}busy=false};
+}
+start();
+}
+</script>
+</body>
+</html>
