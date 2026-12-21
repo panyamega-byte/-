@@ -9,7 +9,7 @@
 /* ===== ตั้งค่า: ใส่ 2 ค่านี้ (ดูคู่มือ) ===== */
 </style>
 <script>
-const LIFF_ID = "2013270064-KskeaRHn";                 // เช่น 2006123456-AbCdEfGh
+const LIFF_ID = "2013270064-KskeaRHn";          // LIFF ID ของโรงงาน
 const API_URL = "https://script.google.com/macros/s/AKfycbw_zBmjqSsMmsxyUpCCeZ_Li6jeC4co6iQmU28gMquDmsx_Bmbz2Jy8aQr1J12cK-xpqw/exec"; // https://script.google.com/macros/s/…/exec
 </script>
 <style>
@@ -162,7 +162,7 @@ function jobView(note){
     steps=S.map((n,k)=>{const cls=k<c?"ok":k===c?"now":"";const w=k===c?(h0?esc(h0.by)+" · "+fmt(h0.at):(i.loc?"📁 "+esc(i.loc):"")):"";
       return`<div class="s ${cls}"><div class="d">${k<c?"✓":k+1}</div>${esc(n)}<span class="w">${w}</span></div>`}).join("");
   }
-  const partList=multi?`<div class="card"><b>ตัด ${P.length} เครื่อง · แยกกันจนถึงบัญชี</b>${P.map(x=>`<div class="pr${x.p===wantP?" me":""}"><span>ส่วน ${x.p} · ${esc(x.m||"–")}</span><b>${esc(short(S[x.step]))}${x.flag==="หาย"?" ⚠":""}${x.p===wantP?" ← ป้ายนี้":""}</b></div>`).join("")}</div>`:"";
+  const partList=multi?`<div class="card"><b>แยก ${P.length} ส่วน · แยกกันจนถึงบัญชี</b>${P.map(x=>`<div class="pr${x.p===wantP?" me":""}"><span>ส่วน ${x.p} · ${esc(x.m||"–")}</span><b>${esc(short(S[x.step]))}${x.flag==="หาย"?" ⚠":""}${x.p===wantP?" ← ป้ายนี้":""}</b></div>`).join("")}</div>`:"";
   let panel="";
   if(act.length){
     const chips=multi&&act.length>1?`<div class="mu" style="margin-bottom:6px">① เลือกส่วนที่เสร็จ</div><div class="skip">${act.map(x=>`<button type="button" class="sk pt${sel.includes(x.p)?" on":""}" data-p="${x.p}">${sel.includes(x.p)?"✓ ":""}ส่วน ${x.p} · ${esc(x.m||"–")}<small> ${esc(short(S[x.step]))}</small></button>`).join("")}${act.filter(x=>x.step===sk).length>1?`<button type="button" class="sk" id="all">ทั้งหมดที่ ${esc(short(S[sk]))}</button>`:""}</div><div class="mu" style="margin:10px 0 6px">② ส่งไปขั้นไหน</div>`:'<div class="mu" style="margin-bottom:6px">⏭ ส่งไปขั้นไหน (ข้ามขั้นได้)</div>';
@@ -170,7 +170,7 @@ function jobView(note){
     panel=sk<S.length-1?`<div class="card">${chips}<div class="skip">${S.map((n,k)=>k>sk?`<button type="button" class="sk to${k===dest?" on":""}" data-k="${k}">${esc(short(n))}</button>`:"").join("")}</div></div>
       <button class="big" id="go">✓ เสร็จ ${esc(lbl)}<small>${dest>sk+1?"⏭ ข้ามไป → ":"ส่งต่อไป → "}${esc(S[dest])}</small></button>`
       :`<div class="card">${chips.replace(/<div class="mu" style="margin:10px[^]*$/,"")}</div><div class="msg info">${esc(lbl)} อยู่ขั้นสุดท้าย (บัญชี) แล้ว</div>`;
-    panel+=`<div class="row2"><button class="btn r" id="back">↩ ส่งกลับ (มีปัญหา)</button><button class="btn" id="rf">🔄 รีเฟรช</button></div>`;
+    panel+=sp.some(x=>x.back!=null)?`<div class="row2"><button class="btn r" id="back">↩ ส่งกลับ (มีปัญหา)</button><button class="btn" id="rf">🔄 รีเฟรช</button></div>`:'<button class="btn" id="rf">🔄 รีเฟรช</button>';
   }else{
     const early=P.every(x=>x.step<SCAN_FROM);
     panel=`<div class="msg info">${early?`ใบงานอยู่ขั้น <b>${esc(S[c])}</b> · สั่งงาน ดีไซน์ เลเซอร์ ใช้การโยนโฟลเดอร์ ไม่ต้องสแกน`
@@ -189,6 +189,7 @@ function jobView(note){
   document.querySelectorAll(".sk.to").forEach(b=>b.onclick=()=>{dest=+b.dataset.k;jobView()});
   if($("go"))$("go").onclick=()=>doMove({ps:sel.slice(),from:sk,to:dest});
   if($("back"))$("back").onclick=()=>{
+    if(sp.some(x=>x.back==null)){alertBox("ส่วนที่เริ่มที่แผนกนี้ (ไม่ผ่านเลเซอร์) ส่งกลับไม่ได้ · เลือกเฉพาะส่วนอื่น");return}
     const tg=[...new Set(sp.map(x=>x.back))].map(k=>S[k]).join(" / ");
     if(confirm("ส่งกลับ "+(multi?sp.map(x=>"ส่วน "+x.p).join(" + "):j.id)+" ไปขั้น "+tg+" ?"))doMove({ps:sel.slice(),from:sk,back:true});};
   $("rf").onclick=()=>openJob(j.id);$("next").onclick=scan;
