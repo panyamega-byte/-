@@ -48,6 +48,8 @@ textarea{min-height:80px;resize:vertical}
 .err{background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b}
 .info{background:#eff6ff;border:1.5px solid #93c5fd;color:#1e3a8a}
 .mu{color:var(--mute);font-size:13px}
+.s.sp .d{border-radius:7px;border-style:dashed;border-color:#8b5cf6;color:#5b21b6}.s.sp.ok .d{background:#f0fdf4;border-color:#22c55e;color:#166534}.s.sp .w{color:#5b21b6;font-weight:600}.s.sp.ok .w{color:#166534}.s.sp.late .w{color:#b91c1c}
+.spc{border:1.5px solid #c4b5fd}.sk.v.on{border-color:#7c3aed;background:#f5f3ff;color:#5b21b6}.big.v{background:#7c3aed}.big.v:disabled{background:#b8b8b8}
 .tick{width:86px;height:86px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:48px;margin:20px auto 8px}
 .center{text-align:center}
 .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
@@ -143,7 +145,8 @@ const partName=(j,x)=>j.multi?"ส่วน "+x.p+(x.m?" · "+x.m:""):"";
 function jobView(note){
   const j=cur,i=j.info||{},S=j.steps,c=j.cur,P=j.parts,multi=j.multi;
   /* ส่วนที่กดได้ (ตั้งแต่เชียร์ไป ของแผนกตัวเอง) · เลือกได้ทีละขั้น */
-  const act=P.filter(x=>x.can);
+  const sps=(j.sp||[]).concat(j.spItems||[]),spAt=x=>(j.sp||[]).find(r=>!r.back&&r.k===x.step&&(!r.p||r.p===x.p))||null; /* งานพิเศษที่ส่วนนี้ไปทำอยู่ (Apps Script ตัวเดิมไม่ส่ง sp มา = หน้าจอเหมือนเดิม) */
+  const act=P.filter(x=>x.can&&!spAt(x));
   if(!sel.length||sel.some(p=>!act.some(x=>x.p===p))){
     const w=act.find(x=>x.p===wantP),k=w?w.step:act.length?Math.min(...act.map(x=>x.step)):-1;
     sel=w?[w.p]:act.filter(x=>x.step===k).map(x=>x.p);
@@ -152,17 +155,19 @@ function jobView(note){
   if(!(dest>sk&&dest<S.length))dest=Math.min(sk+1,S.length-1);
   /* ขั้นตอน: เครื่องเดียว = แบบเดิม · หลายเครื่อง = % ทุกแผนก */
   let steps;
+  const spLine=k=>sps.filter(r=>r.k===k).map(r=>{const d=spDays(r),late=!r.back&&d!==null&&d<0;
+    return`<div class="s sp ${r.back?"ok":"now"}${late?" late":""}"><div class="d">${r.back?"✓":SP_I[r.kd]||"•"}</div>${esc(j.spKinds[r.kd])}${multi&&r.p?" · ส่วน "+r.p:""}${r.it?" · "+esc(r.it):""}<span class="w">${r.back?(r.ext?"รับกลับแล้ว ":"ทำเสร็จแล้ว ")+fmt(r.back.at):spWhere(r)}</span></div>`}).join("");
   if(multi){
     const pc={};for(const x of j.pct)pc[x.k]=x;
-    steps=S.map((n,k)=>{const x=pc[k];if(k<LASER)return"";if(!x||(!x.tot&&!x.here.length))return`<div class="s"><div class="d">${k+1}</div>${esc(short(n))}<span class="w">—</span></div>`;
+    steps=S.map((n,k)=>{const x=pc[k];if(k<LASER)return spLine(k);if(!x||(!x.tot&&!x.here.length))return`<div class="s"><div class="d">${k+1}</div>${esc(short(n))}<span class="w">—</span></div>`+spLine(k);
       const last=k===S.length-1,v=last?x.here.length:x.done,pct=x.tot?Math.round(v*100/x.tot):0,cls=x.here.length?"now":v===x.tot&&x.tot?"ok":"";
-      return`<div class="s ${cls}"><div class="d">${cls==="ok"?"✓":k+1}</div><div style="flex:1"><div style="display:flex;justify-content:space-between"><span>${esc(short(n))}</span><span class="w">${last?"ถึงแล้ว "+v+"/"+x.tot:pct+"% ("+v+"/"+x.tot+")"}${x.here.length?" · ส่วน "+x.here.join(", "):""}</span></div><div class="pb"><i style="width:${pct}%"></i></div></div></div>`}).join("");
+      return`<div class="s ${cls}"><div class="d">${cls==="ok"?"✓":k+1}</div><div style="flex:1"><div style="display:flex;justify-content:space-between"><span>${esc(short(n))}</span><span class="w">${last?"ถึงแล้ว "+v+"/"+x.tot:pct+"% ("+v+"/"+x.tot+")"}${x.here.length?" · ส่วน "+x.here.join(", "):""}</span></div><div class="pb"><i style="width:${pct}%"></i></div></div></div>`+spLine(k)}).join("");
   }else{
     const h0=j.history.find(h=>h.to===c&&h.act!=="ยกเลิก");
     steps=S.map((n,k)=>{const cls=k<c?"ok":k===c?"now":"";const w=k===c?(h0?esc(h0.by)+" · "+fmt(h0.at):(i.loc?"📁 "+esc(i.loc):"")):"";
-      return`<div class="s ${cls}"><div class="d">${k<c?"✓":k+1}</div>${esc(n)}<span class="w">${w}</span></div>`}).join("");
+      return`<div class="s ${cls}"><div class="d">${k<c?"✓":k+1}</div>${esc(n)}<span class="w">${w}</span></div>`+spLine(k)}).join("");
   }
-  const partList=multi?`<div class="card"><b>แยก ${P.length} ส่วน · แยกกันจนถึงบัญชี</b>${P.map(x=>`<div class="pr${x.p===wantP?" me":""}"><span>ส่วน ${x.p} · ${esc(x.m||"–")}</span><b>${esc(short(S[x.step]))}${x.flag==="หาย"?" ⚠":""}${x.p===wantP?" ← ป้ายนี้":""}</b></div>`).join("")}</div>`:"";
+  const partList=multi?`<div class="card"><b>แยก ${P.length} ส่วน · แยกกันจนถึงบัญชี</b>${P.map(x=>`<div class="pr${x.p===wantP?" me":""}"><span>ส่วน ${x.p} · ${esc(x.m||"–")}</span><b>${esc(spAt(x)?j.spKinds[spAt(x).kd]:short(S[x.step]))}${x.flag==="หาย"?" ⚠":""}${x.p===wantP?" ← ป้ายนี้":""}</b></div>`).join("")}</div>`:"";
   let panel="";
   if(act.length){
     const chips=multi&&act.length>1?`<div class="mu" style="margin-bottom:6px">① เลือกส่วนที่เสร็จ</div><div class="skip">${act.map(x=>`<button type="button" class="sk pt${sel.includes(x.p)?" on":""}" data-p="${x.p}">${sel.includes(x.p)?"✓ ":""}ส่วน ${x.p} · ${esc(x.m||"–")}<small> ${esc(short(S[x.step]))}</small></button>`).join("")}${act.filter(x=>x.step===sk).length>1?`<button type="button" class="sk" id="all">ทั้งหมดที่ ${esc(short(S[sk]))}</button>`:""}</div><div class="mu" style="margin:10px 0 6px">② ส่งไปขั้นไหน</div>`:'<div class="mu" style="margin-bottom:6px">⏭ ส่งไปขั้นไหน (ข้ามขั้นได้)</div>';
@@ -172,13 +177,14 @@ function jobView(note){
       :`<div class="card">${chips.replace(/<div class="mu" style="margin:10px[^]*$/,"")}</div><div class="msg info">${esc(lbl)} อยู่ขั้นสุดท้าย (บัญชี) แล้ว</div>`;
     panel+=sp.some(x=>x.back!=null)?`<div class="row2"><button class="btn r" id="back">↩ ส่งกลับ (มีปัญหา)</button><button class="btn" id="rf">🔄 รีเฟรช</button></div>`:'<button class="btn" id="rf">🔄 รีเฟรช</button>';
   }else{
-    const early=P.every(x=>x.step<SCAN_FROM);
-    panel=`<div class="msg info">${early?`ใบงานอยู่ขั้น <b>${esc(S[c])}</b> · สั่งงาน ดีไซน์ เลเซอร์ ใช้การโยนโฟลเดอร์ ไม่ต้องสแกน`
+    const early=P.every(x=>x.step<SCAN_FROM),away=P.some(x=>x.can&&spAt(x));
+    panel=away||(P.length===1&&spAt(P[0]))?`${(o=>o.length?`<div class="msg info">งานนี้อยู่ที่ <b>${esc(o.join(", "))}</b> · ผู้ที่ได้รับสิทธิ์งานนี้ต้องกดรับกลับก่อน จึงจะกดเสร็จได้</div>`:"")([...new Set(P.map(spAt).filter(r=>r&&!spMy(j).includes(r.kd)).map(r=>j.spKinds[r.kd]))])}<button class="btn" id="rf">🔄 รีเฟรช</button>`:`<div class="msg info">${early?`ใบงานอยู่ขั้น <b>${esc(S[c])}</b> · สั่งงาน ดีไซน์ เลเซอร์ ใช้การโยนโฟลเดอร์ ไม่ต้องสแกน`
       :`ส่วนที่อยู่แผนกของคุณ (${esc(j.staff?j.staff.dept:"-")}) ไม่มี · ${multi?"ดูได้อย่างเดียว":"ขั้นตอนตอนนี้: <b>"+esc(S[c])+"</b> เป็นของแผนก <b>"+esc(j.depts[c])+"</b>"}`}</div><button class="btn" id="rf">🔄 รีเฟรช</button>`;
   }
+  const spv=spPanel(j,spAt);
   show(`${note||""}<div class="card"><div class="no">${esc(j.id)}${multi&&wantP&&P.some(x=>x.p===wantP)?` <span class="chip">ส่วน ${wantP}</span>`:""}</div>
     ${j.found?`<div class="kv"><span>ลูกค้า</span><b>${esc(i.c||"–")}</b><span>Due</span><b style="color:#c2410c">${esc(fmtDue(i.u))}</b>${i.lots?`<span>รอบส่ง</span><b>${esc(i.lots)}</b>`:""}${i.note?`<span>Note</span><b style="font-weight:600;white-space:pre-wrap">${esc(i.note)}</b>`:""}${i.cj?'<span>สถานะ</span><b style="color:#15803d">✓ ปิด JOB แล้ว</b>':""}</div>`:'<div class="msg warn" style="margin-top:8px">ยังไม่มีข้อมูลใบงานนี้จากโปรแกรมบนคอม (ตรวจเลขให้ถูก)</div>'}</div>
-   ${partList}<div class="card">${steps}</div>${panel}
+   ${partList}<div class="card">${steps}</div>${spv.top}${panel}${spv.form}
    ${j.undo?'<button class="btn" id="undo">↩ ยกเลิกรายการล่าสุดของฉัน (กดผิด)</button>':""}
    <button class="btn" id="next">📷 สแกนใบต่อไป</button>
    <div class="who">กดในชื่อ <b>${esc(j.staff?j.staff.name:"")}</b> · แผนก ${esc(j.staff?j.staff.dept:"")}</div>`);
@@ -192,8 +198,62 @@ function jobView(note){
     if(sp.some(x=>x.back==null)){alertBox("ส่วนที่เริ่มที่แผนกนี้ (ไม่ผ่านเลเซอร์) ส่งกลับไม่ได้ · เลือกเฉพาะส่วนอื่น");return}
     const tg=[...new Set(sp.map(x=>x.back))].map(k=>S[k]).join(" / ");
     if(confirm("ส่งกลับ "+(multi?sp.map(x=>"ส่วน "+x.p).join(" + "):j.id)+" ไปขั้น "+tg+" ?"))doMove({ps:sel.slice(),from:sk,back:true});};
+  spBind(j,spAt);
   $("rf").onclick=()=>openJob(j.id);$("next").onclick=scan;
   if($("undo"))$("undo").onclick=async()=>{if(busy)return;busy=true;try{cur=await api("undo",{job:j.id});sel=[];jobView('<div class="msg info">ยกเลิกแล้ว</div>')}catch(e){alertBox(e.message)}busy=false};
+}
+/* ---------- งานพิเศษ: ทำสี / ส่งชุบ / ส่ง MC ---------- */
+const SP_I={paint:"🎨",plate:"🧪",mc:"🔩"};
+const spDays=r=>{const m=r.ext&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(r.due||"");if(!m)return null;const n=new Date();return Math.round((new Date(+m[1],+m[2]-1,+m[3])-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+const spDm=u=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(u||"");return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString("th-TH",{day:"numeric",month:"short"}):""};
+const spWhere=r=>{const d=spDays(r);return r.ext?"🚚 "+esc(r.shop||"ภายนอก")+(d===null?"":d<0?" · เลยนัด "+(-d)+" วัน":d===0?" · นัดรับวันนี้":" · นัดรับ "+spDm(r.due)):"🏭 ภายใน กำลังทำ"};
+/* งานที่คนนี้กดได้ (Apps Script 13:00 บอกแค่ได้ทุกงาน/ไม่ได้) */
+const spMy=j=>j.spKs||(j.spCan?Object.keys(j.spKinds||{}):[]);
+let spF=null; /* {job, mode:"out"|"back", kd, ps, ext, shop, due, id, to} */
+function spPanel(j,spAt){
+  const my=spMy(j);if(!Array.isArray(j.sp)||!my.length||(j.info&&j.info.cj))return{top:"",form:""};
+  if(spF&&spF.job!==j.id)spF=null;
+  const S=j.steps,P=j.parts,f=spF,op=j.sp.filter(r=>!r.back&&(!r.p||P.some(x=>x.p===r.p))),its=(j.spItems||[]).filter(r=>!r.back);
+  const top=op.concat(its).filter(r=>my.includes(r.kd)).map(r=>{const moved=!r.it&&!P.some(x=>x.step===r.k&&(!r.p||r.p===x.p)),end=r.ext?"รับกลับแล้ว":"ทำเสร็จแล้ว",me=f&&f.mode==="back"&&f.id===r.id;
+    const to=r.k>=SCAN_FROM&&!moved&&!r.it?S.map((n,k)=>k>=LASER&&k!==r.k?`<button type="button" class="sk v spto${me&&f.to===k?" on":""}" data-k="${k}">${esc(short(n))}</button>`:"").join(""):"";
+    return`<div class="card spc"><b>${SP_I[r.kd]||""} ${esc(j.spKinds[r.kd])}${r.p?" · ส่วน "+r.p:""}${r.it?" · บางรายการ: "+esc(r.it):""}</b><div class="mu" style="margin:2px 0 10px">${spWhere(r)} · ${r.it?"ส่งตอนอยู่":"ต่อจาก"} ${esc(short(S[r.k]))} · ส่งโดย ${esc(r.by)} ${fmt(r.at)}${moved?" · ⚠ งานไปแผนกอื่นแล้ว แต่ยังไม่ได้กด"+end.replace("แล้ว",""):""}</div>
+      ${me?`${r.it?`<div class="mu">${esc(r.it)} กลับมาครบแล้วใช่ไหม · ถ้าไม่ครบ ให้แก้จำนวนจากคอม</div>`:moved?"":`<div class="mu" style="margin-bottom:6px">ไปต่อที่ไหน</div><div class="skip"><button type="button" class="sk v spto${f.to===-1?" on":""}" data-k="-1">อยู่ที่ ${esc(short(S[r.k]))} ตามเดิม</button>${to}</div>${r.k<SCAN_FROM?'<div class="mu" style="margin-top:6px">สั่งงาน ดีไซน์ เลเซอร์ ไปแผนกถัดไปด้วยการโยนโฟลเดอร์ หรือกดจากคอม</div>':""}`}
+        <button class="big v" id="spyes" style="margin-top:10px"${moved||r.it||f.to!=null?"":" disabled"}>✓ ยืนยัน${end}</button><button class="btn" id="spno" style="margin-top:8px">ยกเลิก</button>`
+      :`<button class="big v spb" data-id="${esc(r.id)}">✓ ${end}</button>${r.mine?`<button class="btn spd" data-id="${esc(r.id)}" style="margin-top:8px">กดผิด ลบออก</button>`:""}`}</div>`}).join("");
+  const free=P.filter(x=>!spAt(x)&&!op.some(r=>!r.p&&r.k===x.step));
+  if(!free.length)return{top,form:""};
+  if(!f||f.mode!=="out")return{top,form:'<button class="btn" id="spopen">🧩 ส่งไป '+my.map(k=>esc(j.spKinds[k])).join(" / ")+'</button>'};
+  f.ps=f.ps.filter(p=>free.some(x=>x.p===p));if(free.length===1)f.ps=[free[0].p];
+  const can2=Array.isArray(j.spItems),ok=f.kd&&f.ps.length&&f.ext!=null;
+  return{top,form:`<div class="card spc" id="spform"><b>🧩 ส่งไปทำอะไร</b><div class="skip" style="margin-top:8px">${my.map(k=>`<button type="button" class="sk v spk${f.kd===k?" on":""}" data-k="${k}">${SP_I[k]||""} ${esc(j.spKinds[k])}</button>`).join("")}</div>
+    ${j.multi?`<div class="mu" style="margin:10px 0 6px">ส่วนไหน</div><div class="skip">${free.map(x=>`<button type="button" class="sk v spp${f.ps.includes(x.p)?" on":""}" data-p="${x.p}">${f.ps.includes(x.p)?"✓ ":""}ส่วน ${x.p} · ${esc(x.m||"–")}<small> ${esc(short(S[x.step]))}</small></button>`).join("")}</div>`:""}
+    ${can2?`<div class="skip" style="margin-top:10px"><button type="button" class="sk v sps${f.some?"":" on"}" data-s="0">${j.multi?"ทั้งส่วนที่เลือก":"ทั้งใบ"}</button><button type="button" class="sk v sps${f.some?" on":""}" data-s="1">บางรายการ</button></div>${f.some?`<label style="display:block;margin-top:8px">ส่งอะไร กี่ชิ้น<input id="spit" maxlength="60" placeholder="เช่น เพลา 10 ชิ้น" value="${esc(f.it)}"></label><div class="mu" style="margin-top:4px">งานที่เหลือทำต่อได้ตามปกติ</div>`:""}`:""}
+    <div class="skip" style="margin-top:10px"><button type="button" class="sk v spe${f.ext===false?" on":""}" data-e="0">🏭 ทำเองภายใน</button><button type="button" class="sk v spe${f.ext===true?" on":""}" data-e="1">🚚 ส่งภายนอก</button></div>
+    ${f.ext?`<div style="display:grid;gap:8px;margin-top:10px"><label>ชื่อร้าน<input id="spshop" maxlength="60" value="${esc(f.shop)}"></label><label>วันนัดรับ<input id="spdue" type="date" value="${esc(f.due)}"></label></div>`:""}
+    <button class="big v" id="spsend" style="margin-top:10px"${ok?"":" disabled"}>ส่งไป${f.kd?" → "+esc(j.spKinds[f.kd]):""}</button><button class="btn" id="spno" style="margin-top:8px">ยกเลิก</button></div>`};
+}
+function spBind(j){
+  const $=id=>document.getElementById(id),all=(q,fn)=>document.querySelectorAll(q).forEach(b=>b.onclick=()=>fn(b));
+  /* วาดใหม่โดยหน้าจอไม่เด้งขึ้นบนสุด */
+  const re=()=>{const y=window.scrollY;jobView();window.scrollTo(0,y)};
+  if($("spopen"))$("spopen").onclick=()=>{spF={job:j.id,mode:"out",kd:spMy(j).length===1?spMy(j)[0]:"",ps:j.parts.some(x=>x.p===wantP)?[wantP]:[],ext:null,shop:"",due:"",some:false,it:""};re();$("spform").scrollIntoView({block:"nearest"})};
+  if($("spno"))$("spno").onclick=()=>{spF=null;re()};
+  if($("spit"))$("spit").oninput=e=>spF.it=e.target.value;all(".sps",b=>{spF.some=b.dataset.s==="1";re();if(spF.some)$("spit").focus()});
+  all(".spk",b=>{spF.kd=b.dataset.k;re()});all(".spe",b=>{spF.ext=b.dataset.e==="1";re()});
+  all(".spp",b=>{const p=+b.dataset.p;spF.ps=spF.ps.includes(p)?spF.ps.filter(x=>x!==p):spF.ps.concat(p);re()});
+  if($("spshop"))$("spshop").oninput=e=>spF.shop=e.target.value;if($("spdue"))$("spdue").oninput=e=>spF.due=e.target.value;
+  all(".spb",b=>{spF={job:j.id,mode:"back",id:b.dataset.id,to:null};re()});all(".spto",b=>{spF.to=+b.dataset.k;re()});
+  all(".spd",b=>{if(confirm("ลบรายการที่กดผิดนี้ ?"))spDo("spDel",{ids:[b.dataset.id]},"ลบแล้ว")});
+  if($("spsend"))$("spsend").onclick=()=>{if(spF.some&&!spF.it.trim()){$("spit").focus();$("spit").style.borderColor="#dc2626";return}
+    if(spF.some&&spF.ps.length>1){alertBox("บางรายการ เลือกได้ทีละส่วน");return}
+    if(spF.ext&&!spF.shop.trim()){$("spshop").focus();$("spshop").style.borderColor="#dc2626";return}
+    spDo("spOut",{kd:spF.kd,ps:spF.ps,ext:spF.ext,shop:spF.shop.trim(),due:spF.due,some:!!spF.some,it:spF.some?spF.it.trim():""},"บันทึกแล้ว · "+j.spKinds[spF.kd]+(spF.some?" · "+spF.it.trim()+" · งานที่เหลือทำต่อได้":" · โฟลเดอร์อยู่ที่เดิม ไม่ต้องย้าย"))};
+  if($("spyes"))$("spyes").onclick=()=>{const to=spF.to>=0?spF.to:null;spDo("spBack",{ids:[spF.id],to},"บันทึกแล้ว"+(to!=null?" · ไปต่อที่ "+short(j.steps[to])+" โฟลเดอร์จะย้ายให้ภายในประมาณ 1 นาที":""))};
+}
+async function spDo(action,q,ok){
+  if(busy)return;busy=true;const id=cur.id;show('<div class="spin"></div><div class="center mu">กำลังบันทึก…</div>');
+  try{cur=await api(action,Object.assign({job:id},q))}catch(e){busy=false;await openJob(id);alertBox(e.message);return}
+  busy=false;spF=null;sel=[];dest=0;jobView(`<div class="msg info">✓ ${esc(ok)}</div>`);
 }
 async function doMove(q){
   if(busy)return;busy=true;const S=cur.steps,id=cur.id,before=cur.parts.filter(x=>q.ps.includes(x.p)),multi=cur.multi;
