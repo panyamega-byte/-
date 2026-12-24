@@ -155,10 +155,10 @@ function jobView(note){
   const sp=P.filter(x=>sel.includes(x.p)),sk=sp.length?sp[0].step:-1;
   if(!(dest>sk&&dest<S.length))dest=Math.min(sk+1,S.length-1);
   /* ขั้นตอน: เครื่องเดียว = แบบเดิม · หลายเครื่อง = % ทุกแผนก */
-  let steps;
+  let steps;const pls=spPls(j);
   const spLine=k=>sps.filter(r=>r.k===k).map(r=>{const d=spDays(r),late=!r.back&&d!==null&&d<0;
     return`<div class="s sp ${r.back?"ok":"now"}${late?" late":""}"><div class="d">${r.back?"✓":SP_I[r.kd]||"•"}</div>${esc(j.spKinds[r.kd])}${multi&&r.p?" · ส่วน "+r.p:""}${r.it?" · "+esc(r.it):""}<span class="w">${r.back?(r.ext?"รับกลับแล้ว ":"ทำเสร็จแล้ว ")+fmt(r.back.at):spWhere(r)}</span></div>`}).join("")
-    +(j.spPlans||[]).filter(r=>r.k===k).map(r=>`<div class="s sp plan ${r.st}"><div class="d">${SP_I[r.kd]||"•"}</div>${esc(j.spKinds[r.kd])}${multi&&r.p?" · ส่วน "+r.p:""}${r.it?" · "+esc(r.it):""}<span class="w">${r.st==="late"?"⚠ ยังไม่ได้ส่ง":r.st==="due"?"ถึงเวลาส่ง":"วางแผนไว้"}</span></div>`).join("");
+    +pls.filter(r=>r.k===k).map(r=>`<div class="s sp plan ${r.st}"><div class="d">${SP_I[r.kd]||"•"}</div>${esc(j.spKinds[r.kd])}${multi&&r.p?" · ส่วน "+r.p:""}${r.it?" · "+esc(r.it):""}<span class="w">${r.st==="late"?(r.dn<0?"⚠ เลยนัดส่ง "+(-r.dn)+" วัน":"⚠ ยังไม่ได้ส่ง"):r.st==="due"?(r.sd?"นัดส่งวันนี้":"ถึงเวลาส่ง"):r.sd?"นัดส่ง "+spDm(r.sd):"วางแผนไว้"}</span></div>`).join("");
   if(multi){
     const pc={};for(const x of j.pct)pc[x.k]=x;
     steps=S.map((n,k)=>{const x=pc[k];if(k<LASER)return spLine(k);if(!x||(!x.tot&&!x.here.length))return`<div class="s"><div class="d">${k+1}</div>${esc(short(n))}<span class="w">—</span></div>`+spLine(k);
@@ -215,14 +215,16 @@ const spDm=u=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(u||"");return m?new Date
 const spWhere=r=>{const d=spDays(r);return r.ext?"🚚 "+esc(r.shop||"ภายนอก")+(d===null?"":d<0?" · เลยนัด "+(-d)+" วัน":d===0?" · นัดรับวันนี้":" · นัดรับ "+spDm(r.due)):"🏭 ภายใน กำลังทำ"};
 /* งานที่คนนี้กดได้ (Apps Script 13:00 บอกแค่ได้ทุกงาน/ไม่ได้) */
 const spMy=j=>j.spKs||(j.spCan?Object.keys(j.spKinds||{}):[]);
+/* แผน + วันนัดส่ง: ถึงวัน = เตือน · เลยวันยังไม่ส่ง = แดง · ยังไม่ถึงวัน = รอ (เลยแผนกไปแล้ว = แดงเหมือนเดิม) */
+const spPls=j=>(j.spPlans||[]).map(r=>{const dn=r.sd?spDays({ext:true,due:r.sd}):null,over=r.st==="late";return Object.assign({},r,{dn,over,st:over||dn!==null&&dn<0?"late":dn===0||dn===null&&r.st==="due"?"due":"wait"})});
 const spGoT=(j,kd)=>"ส่งไป"+String(j.spKinds[kd]).replace(/^ส่ง/,kd==="mc"?"":"");
 let spF=null; /* pk = วางแผน: แผนกที่จะออก · pl = กำลังส่งตามแผน (รหัสแผน) */ /* {job, mode:"out"|"back", kd, ps, ext, shop, due, id, to} */
 function spPanel(j,spAt){
   const my=spMy(j),S=j.steps,P=j.parts;
   /* แผนที่ถึงเวลาส่ง / เลยแล้ว: ทุกคนเห็น · ปุ่มส่งเฉพาะผู้ได้รับสิทธิ์งานนั้น · แผนที่ยังไม่ถึงเวลาเห็นในเส้นขั้นตอน (ผู้วางแผนลบได้ใน 10 นาที) */
-  const plans=(j.info&&j.info.cj?[]:j.spPlans||[]).map(r=>{const n=esc(j.spKinds[r.kd]),can=my.includes(r.kd),w=r.st==="wait";if(w&&!r.mine)return"";if(spF&&spF.pl&&spF.pl.includes(r.id))return"";
-    return`<div class="card spc ${r.st}"><b>${w?`📌 วางแผนไว้: ${n}${r.kd==="mc"?" ":""}หลัง${esc(short(S[r.k]))}`:r.st==="late"?"⚠ ยังไม่ได้"+n:"🔔 ใบนี้ต้อง"+n}${j.multi?" · ส่วน "+(w?r.rem:r.go).join(", "):""}${r.it?" · "+esc(r.it):""}</b><div class="mu" style="margin:2px 0 ${can?10:0}px">${r.st==="late"?`ต้องออกจาก ${esc(short(S[r.k]))} แต่งานไป ${esc([...new Set(P.filter(x=>r.go.includes(x.p)).map(x=>short(S[x.step])))].join(", "))} แล้ว`:w?"ยังไม่นับว่าส่ง ถึงแผนกแล้วจะเตือน":can?"กดเมื่อของออกจริง":"แจ้งผู้ที่ได้รับสิทธิ์กดส่ง"}${r.shop?" · 🚚 "+esc(r.shop):""}</div>
-      ${can&&!w?`<button class="big v spgo" data-id="${esc(r.id)}">${esc(spGoT(j,r.kd))}</button>`:""}${r.mine&&can?`<button class="btn spd" data-id="${esc(r.id)}"${w?"":' style="margin-top:8px"'}>ลบแผน</button>`:""}</div>`}).join("");
+  const plans=(j.info&&j.info.cj?[]:spPls(j)).map(r=>{const n=esc(j.spKinds[r.kd]),can=my.includes(r.kd),w=r.st==="wait",ps=r.go.length?r.go:r.rem;if(w&&!r.mine&&!(r.sd&&r.go.length))return"";if(spF&&spF.pl&&spF.pl.includes(r.id))return"";
+    return`<div class="card spc ${r.st}"><b>${w?(r.sd?`📌 นัด${n} ${spDm(r.sd)}`:`📌 วางแผนไว้: ${n}${r.kd==="mc"?" ":""}หลัง${esc(short(S[r.k]))}`):r.st==="late"?(r.dn<0?`⚠ เลยนัด${n} ${-r.dn} วัน`:"⚠ ยังไม่ได้"+n):r.sd?`🔔 นัด${n}${r.kd==="mc"?" ":""}วันนี้`:"🔔 ใบนี้ต้อง"+n}${j.multi?" · ส่วน "+ps.join(", "):""}${r.it?" · "+esc(r.it):""}</b><div class="mu" style="margin:2px 0 ${can?10:0}px">${r.over?`ต้องออกจาก ${esc(short(S[r.k]))} แต่งานไป ${esc([...new Set(P.filter(x=>r.go.includes(x.p)).map(x=>short(S[x.step])))].join(", "))} แล้ว`:w&&!r.go.length?(r.sd?`ออกจาก ${esc(short(S[r.k]))} · ยังไม่นับว่าส่ง`:"ยังไม่นับว่าส่ง ถึงแผนกแล้วจะเตือน"):r.st!=="wait"&&r.sd&&!r.go.length?`ออกจาก ${esc(short(S[r.k]))} · งานยังไม่ถึง`:can?"กดเมื่อของออกจริง":"แจ้งผู้ที่ได้รับสิทธิ์กดส่ง"}${r.shop?" · 🚚 "+esc(r.shop):""}</div>
+      ${can&&r.go.length?`<button class="big v spgo" data-id="${esc(r.id)}">${esc(spGoT(j,r.kd))}</button>`:""}${r.mine&&can?`<button class="btn spd" data-id="${esc(r.id)}"${r.go.length?' style="margin-top:8px"':""}>ลบแผน</button>`:""}</div>`}).join("");
   if(!Array.isArray(j.sp)||!my.length||(j.info&&j.info.cj))return{top:plans,form:""};
   if(spF&&spF.job!==j.id)spF=null;
   const f=spF,op=j.sp.filter(r=>!r.back&&(!r.p||P.some(x=>x.p===r.p))),its=(j.spItems||[]).filter(r=>!r.back);
@@ -235,10 +237,10 @@ function spPanel(j,spAt){
   let free=P.filter(x=>!spAt(x)&&!op.some(r=>!r.p&&r.k===x.step));
   if(!free.length)return{top,form:""};
   if(!f||f.mode!=="out")return{top,form:'<button class="btn" id="spopen">🧩 ส่งไป '+my.map(k=>esc(j.spKinds[k])).join(" / ")+'</button>'};
-  const lo=Math.min(...P.map(x=>x.step)),fut=Array.isArray(j.spPlans)&&!f.pl?S.map((n,k)=>k).filter(k=>k>lo&&k<S.length-1):[],plan=f.pk!=null;
+  const lo=Math.min(...P.map(x=>x.step)),fut=Array.isArray(j.spPlans)&&!f.pl?S.map((n,k)=>k).filter(k=>k>lo&&k<S.length-1):[],plan=f.pk!=null,isP=plan||!!f.sd;
   if(plan)free=P.filter(x=>x.step<f.pk);
   f.ps=f.ps.filter(p=>free.some(x=>x.p===p));if(free.length===1)f.ps=[free[0].p];
-  const can2=Array.isArray(j.spItems),ok=f.kd&&f.ps.length&&(plan||f.ext!=null);
+  const can2=Array.isArray(j.spItems),ok=f.kd&&f.ps.length&&(isP||f.ext!=null);
   return{top,form:`<div class="card spc" id="spform">${f.pl?`<b>${esc(spGoT(j,f.kd))} (ตามแผน)</b>`:`<b>🧩 ส่งไปทำอะไร</b><div class="skip" style="margin-top:8px">${my.map(k=>`<button type="button" class="sk v spk${f.kd===k?" on":""}" data-k="${k}">${SP_I[k]||""} ${esc(j.spKinds[k])}</button>`).join("")}</div>`}
     ${fut.length&&f.kd?`<div class="mu" style="margin:10px 0 6px">ออกจากแผนกไหน</div><div class="skip"><button type="button" class="sk v spk2${plan?"":" on"}" data-k="">ตอนนี้ (${esc([...new Set(P.map(x=>short(S[x.step])))].join(", "))})</button>${fut.map(k=>`<button type="button" class="sk v spk2${f.pk===k?" on":""}" data-k="${k}">${esc(short(S[k]))}</button>`).join("")}</div>`:""}
     ${j.multi?`<div class="mu" style="margin:10px 0 6px">ส่วนไหน</div><div class="skip">${free.map(x=>`<button type="button" class="sk v spp${f.ps.includes(x.p)?" on":""}" data-p="${x.p}">${f.ps.includes(x.p)?"✓ ":""}ส่วน ${x.p} · ${esc(x.m||"–")}<small> ${esc(short(S[x.step]))}</small></button>`).join("")}</div>`:""}
@@ -246,7 +248,8 @@ function spPanel(j,spAt){
     ${plan?`<div class="mu" style="margin-top:10px">ยังไม่รู้ว่าในหรือนอก เว้นไว้ก่อนได้</div>`:""}
     <div class="skip" style="margin-top:10px"><button type="button" class="sk v spe${f.ext===false?" on":""}" data-e="0">🏭 ทำเองภายใน</button><button type="button" class="sk v spe${f.ext===true?" on":""}" data-e="1">🚚 ส่งภายนอก</button></div>
     ${f.ext?`<div style="display:grid;gap:8px;margin-top:10px"><label>ชื่อร้าน<input id="spshop" maxlength="60" value="${esc(f.shop)}"></label><label>วันนัดรับ<input id="spdue" type="date" value="${esc(f.due)}"></label></div>`:""}
-    <button class="big v" id="spsend" style="margin-top:10px"${ok?"":" disabled"}>${plan?"📌 วางแผนไว้":f.kd?esc(spGoT(j,f.kd)):"ส่งไป"}</button><button class="btn" id="spno" style="margin-top:8px">ยกเลิก</button></div>`};
+    ${j.spSd&&!f.pl&&f.kd&&(plan||f.ext!=null)?`<label style="margin-top:10px">วันนัดส่ง (ใส่ = วางแผนไว้ก่อน)<input id="spsd" type="date" value="${esc(f.sd||"")}"></label>`:""}
+    <button class="big v" id="spsend" style="margin-top:10px"${ok?"":" disabled"}>${isP?"📌 วางแผนไว้":f.kd?esc(spGoT(j,f.kd)):"ส่งไป"}</button><button class="btn" id="spno" style="margin-top:8px">ยกเลิก</button></div>`};
 }
 function spBind(j){
   const $=id=>document.getElementById(id),all=(q,fn)=>document.querySelectorAll(q).forEach(b=>b.onclick=()=>fn(b));
@@ -259,12 +262,13 @@ function spBind(j){
   if($("spit"))$("spit").oninput=e=>spF.it=e.target.value;all(".sps",b=>{spF.some=b.dataset.s==="1";re();if(spF.some)$("spit").focus()});
   all(".spk",b=>{spF.kd=b.dataset.k;re()});all(".spe",b=>{spF.ext=b.dataset.e==="1";re()});
   all(".spp",b=>{const p=+b.dataset.p;spF.ps=spF.ps.includes(p)?spF.ps.filter(x=>x!==p):spF.ps.concat(p);re()});
-  if($("spshop"))$("spshop").oninput=e=>spF.shop=e.target.value;if($("spdue"))$("spdue").oninput=e=>spF.due=e.target.value;
+  if($("spshop"))$("spshop").oninput=e=>spF.shop=e.target.value;if($("spsd"))$("spsd").oninput=e=>{spF.sd=e.target.value;$("spsend").textContent=spF.pk!=null||spF.sd?"📌 วางแผนไว้":spGoT(j,spF.kd)};if($("spdue"))$("spdue").oninput=e=>spF.due=e.target.value;
   all(".spb",b=>{spF={job:j.id,mode:"back",id:b.dataset.id,to:null};re()});all(".spto",b=>{spF.to=+b.dataset.k;re()});
   all(".spd",b=>{if(confirm(b.textContent==="ลบแผน"?"ลบแผนนี้ ?":"ลบรายการที่กดผิดนี้ ?"))spDo("spDel",{ids:[b.dataset.id]},"ลบแล้ว")});
   if($("spsend"))$("spsend").onclick=()=>{if(spF.some&&!spF.it.trim()){$("spit").focus();$("spit").style.borderColor="#dc2626";return}
     if(spF.some&&spF.ps.length>1){alertBox("บางรายการ เลือกได้ทีละส่วน");return}
-    if(spF.pk!=null){spDo("spPlan",{kd:spF.kd,k:spF.pk,ps:spF.ps,ext:spF.ext,shop:spF.shop.trim(),due:spF.due,some:!!spF.some,it:spF.some?spF.it.trim():""},"วางแผนแล้ว · "+j.spKinds[spF.kd]+(spF.kd==="mc"?" ":"")+"หลัง"+short(j.steps[spF.pk])+" · ยังไม่นับว่าส่ง");return}
+    if((spF.pk!=null||spF.sd)&&!spF.pl){if(spF.sd&&!(spDays({ext:true,due:spF.sd})>=0)){alertBox("วันนัดส่งเป็นวันที่ผ่านมาแล้ว");window.scrollTo(0,0);return}
+      spDo("spPlan",{kd:spF.kd,k:spF.pk,sd:spF.sd||"",ps:spF.ps,ext:spF.ext,shop:spF.shop.trim(),due:spF.due,some:!!spF.some,it:spF.some?spF.it.trim():""},"วางแผนแล้ว · "+j.spKinds[spF.kd]+(spF.kd==="mc"?" ":"")+(spF.sd?"นัดส่ง "+spDm(spF.sd):"หลัง"+short(j.steps[spF.pk]))+" · ยังไม่นับว่าส่ง");return}
     if(spF.ext&&!spF.shop.trim()){$("spshop").focus();$("spshop").style.borderColor="#dc2626";return}
     spDo("spOut",{plan:spF.pl||undefined,kd:spF.kd,ps:spF.ps,ext:spF.ext,shop:spF.shop.trim(),due:spF.due,some:!!spF.some,it:spF.some?spF.it.trim():""},"บันทึกแล้ว · "+j.spKinds[spF.kd]+(spF.some?" · "+spF.it.trim()+" · งานที่เหลือทำต่อได้":" · โฟลเดอร์อยู่ที่เดิม ไม่ต้องย้าย"))};
   if($("spyes"))$("spyes").onclick=()=>{const to=spF.to>=0?spF.to:null;spDo("spBack",{ids:[spF.id],to},"บันทึกแล้ว"+(to!=null?" · ไปต่อที่ "+short(j.steps[to])+" โฟลเดอร์จะย้ายให้ภายในประมาณ 1 นาที":""))};
