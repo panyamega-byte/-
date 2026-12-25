@@ -51,6 +51,15 @@ textarea{min-height:80px;resize:vertical}
 .s.sp .d{border-radius:7px;border-style:dashed;border-color:#8b5cf6;color:#5b21b6}.s.sp.ok .d{background:#f0fdf4;border-color:#22c55e;color:#166534}.s.sp .w{color:#5b21b6;font-weight:600}.s.sp.ok .w{color:#166534}.s.sp.late .w{color:#b91c1c}
 .s.sp.plan .d{border-color:#cbd5e1;filter:grayscale(.6);opacity:.8}.s.sp.plan{color:#666}.s.sp.plan .w{color:#666;font-weight:400}.s.sp.plan.due .w{color:#b45309;font-weight:700}.s.sp.plan.late .w{color:#b91c1c;font-weight:700}
 .spc.due{border-color:#f59e0b;background:#fffbeb}.spc.late{border-color:#dc2626;background:#fef2f2}.spc{border:1.5px solid #c4b5fd}.sk.v.on{border-color:#7c3aed;background:#f5f3ff;color:#5b21b6}.big.v{background:#7c3aed}.big.v:disabled{background:#b8b8b8}
+.phc{border:1.5px solid #93c5fd}.phc.need{border:2px solid #f59e0b;background:#fffbeb}
+.phg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pht{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#e5e7eb;border:0;padding:0;font-size:12px;color:#444;display:grid;place-items:center;text-align:center;width:100%;cursor:pointer}
+.pht img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pht .t{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;font-size:12px;padding:3px 4px}.pht.bad .t{background:#b91c1c}.pht.ok .t{background:#15803d}
+.phx{position:absolute;top:4px;right:4px;width:34px;height:34px;border:0;border-radius:50%;background:#000b;color:#fff;font-size:17px;line-height:1;cursor:pointer;z-index:1}
+.phb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.big.b{background:#1d4ed8}.big.b:disabled{background:#b8b8b8}.big.lk{background:#9ca3af}
+#phfull{position:fixed;inset:0;background:#000e;z-index:9;display:grid;place-items:center}#phfull img{max-width:100%;max-height:100%}#phfull .phx{top:14px;right:14px;width:46px;height:46px;background:#fff;color:#111}
 .tick{width:86px;height:86px;border-radius:50%;background:#22c55e;color:#fff;display:grid;place-items:center;font-size:48px;margin:20px auto 8px}
 .center{text-align:center}
 .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
@@ -90,7 +99,7 @@ async function api(action,data,tries){
   if(!j.ok&&j.busy&&tries<4){await new Promise(r=>setTimeout(r,800+Math.random()*1700));return api(action,data,tries+1)}
   if(!j.ok)throw new Error(j.error||"ผิดพลาด");return j;
 }
-const show=h=>{app.innerHTML=h;window.scrollTo(0,0)};
+const show=h=>{view="";app.innerHTML=h;window.scrollTo(0,0)};
 const fail=e=>show(`<div class="msg err">⚠ ${esc(e&&e.message||e)}</div><button class="btn" id="again">ลองใหม่</button>`)||(document.getElementById("again").onclick=()=>location.reload());
 
 async function start(){
@@ -136,7 +145,8 @@ async function scan(){
 function alertBox(t){const d=document.createElement("div");d.className="msg warn";d.textContent=t;app.prepend(d)}
 /* ---------- ใบงาน ---------- */
 async function openJob(id){
-  if(!cur||cur.id!==id){sel=[];dest=0}
+  {const o=phQ.find(x=>x.job!==id&&(x.st==="new"||x.st==="bad"));if(o&&!confirm("ใบ "+o.job+" ยังมีรูปที่ไม่ได้ส่ง ทิ้งรูปนั้นแล้วไปต่อเลยไหม ?"))return}
+  if(!cur||cur.id!==id){sel=[];dest=0;phQ=phQ.filter(x=>x.st!=="ok"&&(x.st==="up"||x.job===id))} /* รูปที่ยังไม่ได้ส่งของใบอื่น ไม่ค้างไว้ */
   show('<div class="spin"></div>');
   try{cur=await api("job",{job:id})}catch(e){return fail(e)}
   jobView();
@@ -174,8 +184,9 @@ function jobView(note){
   if(act.length){
     const chips=multi&&act.length>1?`<div class="mu" style="margin-bottom:6px">① เลือกส่วนที่เสร็จ</div><div class="skip">${act.map(x=>`<button type="button" class="sk pt${sel.includes(x.p)?" on":""}" data-p="${x.p}">${sel.includes(x.p)?"✓ ":""}ส่วน ${x.p} · ${esc(x.m||"–")}<small> ${esc(short(S[x.step]))}</small></button>`).join("")}${act.filter(x=>x.step===sk).length>1?`<button type="button" class="sk" id="all">ทั้งหมดที่ ${esc(short(S[sk]))}</button>`:""}</div><div class="mu" style="margin:10px 0 6px">② ส่งไปขั้นไหน</div>`:'<div class="mu" style="margin-bottom:6px">⏭ ส่งไปขั้นไหน (ข้ามขั้นได้)</div>';
     const lbl=multi?sp.map(x=>"ส่วน "+x.p).join(" + "):S[sk];
-    panel=sk<S.length-1?`<div class="card">${chips}<div class="skip">${S.map((n,k)=>k>sk?`<button type="button" class="sk to${k===dest?" on":""}" data-k="${k}">${esc(short(n))}</button>`:"").join("")}</div></div>
-      <button class="big" id="go">✓ เสร็จ ${esc(lbl)}<small>${dest>sk+1?"⏭ ข้ามไป → ":"ส่งต่อไป → "}${esc(S[dest])}</small></button>`
+    const lack=sk===QC?phLack(j,sp):[];
+    panel=sk<S.length-1?`<div class="card">${chips}<div class="skip">${S.map((n,k)=>k>sk?`<button type="button" class="sk to${k===dest?" on":""}" data-k="${k}">${esc(short(n))}</button>`:"").join("")}</div></div>${sk===QC?phPanel(j,sel,lack):""}
+      ${lack.length?`<button class="big lk" id="golock">🔒 ✓ เสร็จ ${esc(lbl)}<small>ต้องส่งรูปงานก่อน${multi?" · ส่วน "+lack.map(x=>x.p).join(", "):""} · กดเพื่อถ่ายรูป</small></button>`:`<button class="big" id="go">✓ เสร็จ ${esc(lbl)}<small>${dest>sk+1?"⏭ ข้ามไป → ":"ส่งต่อไป → "}${esc(S[dest])}</small></button>`}`
       :`<div class="card">${chips.replace(/<div class="mu" style="margin:10px[^]*$/,"")}</div><div class="msg info">${esc(lbl)} อยู่ขั้นสุดท้าย (บัญชี) แล้ว</div>`;
     panel+=sp.some(x=>x.back!=null)?`<div class="row2"><button class="btn r" id="back">↩ ส่งกลับ (มีปัญหา)</button><button class="btn" id="rf">🔄 รีเฟรช</button></div>`:'<button class="btn" id="rf">🔄 รีเฟรช</button>';
   }else{
@@ -183,6 +194,7 @@ function jobView(note){
     panel=away||(P.length===1&&spAt(P[0]))?`${(o=>o.length?`<div class="msg info">งานนี้อยู่ที่ <b>${esc(o.join(", "))}</b> · ผู้ที่ได้รับสิทธิ์งานนี้ต้องกดรับกลับก่อน จึงจะกดเสร็จได้</div>`:"")([...new Set(P.map(spAt).filter(r=>r&&!spMy(j).includes(r.kd)).map(r=>j.spKinds[r.kd]))])}<button class="btn" id="rf">🔄 รีเฟรช</button>`:`<div class="msg info">${early?`ใบงานอยู่ขั้น <b>${esc(S[c])}</b> · สั่งงาน ดีไซน์ เลเซอร์ ใช้การโยนโฟลเดอร์ ไม่ต้องสแกน`
       :`ส่วนที่อยู่แผนกของคุณ (${esc(j.staff?j.staff.dept:"-")}) ไม่มี · ${multi?"ดูได้อย่างเดียว":"ขั้นตอนตอนนี้: <b>"+esc(S[c])+"</b> เป็นของแผนก <b>"+esc(j.depts[c])+"</b>"}`}</div><button class="btn" id="rf">🔄 รีเฟรช</button>`;
   }
+  if(sk!==QC){const ps=P.filter(x=>x.step>=QC);if(ps.length)panel+=phPanel(j,ps.map(x=>x.p),[])} /* ผ่าน QC แล้ว หรือออกไปทำงานพิเศษ: ยังส่งรูปเพิ่มได้ */
   const spv=spPanel(j,spAt);
   show(`${note||""}<div class="card"><div class="no">${esc(j.id)}${multi&&wantP&&P.some(x=>x.p===wantP)?` <span class="chip">ส่วน ${wantP}</span>`:""}</div>
     ${j.found?`<div class="kv"><span>ลูกค้า</span><b>${esc(i.c||"–")}</b><span>Due</span><b style="color:#c2410c">${esc(fmtDue(i.u))}</b>${i.lots?`<span>รอบส่ง</span><b>${esc(i.lots)}</b>`:""}${i.note?`<span>Note</span><b style="font-weight:600;white-space:pre-wrap">${esc(i.note)}</b>`:""}${i.cj?'<span>สถานะ</span><b style="color:#15803d">✓ ปิด JOB แล้ว</b>':""}</div>`:'<div class="msg warn" style="margin-top:8px">ยังไม่มีข้อมูลใบงานนี้จากโปรแกรมบนคอม (ตรวจเลขให้ถูก)</div>'}</div>
@@ -190,12 +202,15 @@ function jobView(note){
    ${j.undo?'<button class="btn" id="undo">↩ ยกเลิกรายการล่าสุดของฉัน (กดผิด)</button>':""}
    <button class="btn" id="next">📷 สแกนใบต่อไป</button>
    <div class="who">กดในชื่อ <b>${esc(j.staff?j.staff.name:"")}</b> · แผนก ${esc(j.staff?j.staff.dept:"")}</div>`);
+  view="job";
   const $=id=>document.getElementById(id);
   document.querySelectorAll(".sk.pt").forEach(b=>b.onclick=()=>{const p=+b.dataset.p,x=P.find(y=>y.p===p);
     if(x.step!==sk)sel=[p];else sel=sel.includes(p)?(sel.length>1?sel.filter(y=>y!==p):sel):sel.concat(p);jobView()});
   if($("all"))$("all").onclick=()=>{sel=act.filter(x=>x.step===sk).map(x=>x.p);jobView()};
   document.querySelectorAll(".sk.to").forEach(b=>b.onclick=()=>{dest=+b.dataset.k;jobView()});
+  phBind(j);if($("golock"))$("golock").onclick=()=>{if(phQ.some(x=>x.job===j.id&&x.st!=="ok")){$("phcard").scrollIntoView({block:"center"});return}$("phcam").click()};
   if($("go"))$("go").onclick=()=>{
+    if(phQ.some(x=>x.job===j.id&&x.st!=="ok")){alertBox(phBusy?"รอรูปส่งเสร็จก่อน แล้วค่อยกดเสร็จ":"มีรูปที่ยังไม่ได้ส่ง กด “ส่งรูป” หรือกด ✕ เอาออกก่อน");window.scrollTo(0,0);return}
     /* ส่วนที่กำลังกดเสร็จ ยังมีแผนที่ถึงเวลาส่ง = ถามก่อน */
     const w=(j.spPlans||[]).filter(r=>r.go.some(p=>sel.includes(p)));
     if(w.length&&!confirm("⚠ ใบนี้ยังไม่ได้"+[...new Set(w.map(r=>j.spKinds[r.kd]+(r.it?" ("+r.it+")":"")))].join(" / ")+"\nส่งต่อไป "+S[dest]+" เลยไหม ?"))return;
@@ -207,6 +222,63 @@ function jobView(note){
   spBind(j,spAt);
   $("rf").onclick=()=>openJob(j.id);$("next").onclick=scan;
   if($("undo"))$("undo").onclick=async()=>{if(busy)return;busy=true;try{cur=await api("undo",{job:j.id});sel=[];jobView('<div class="msg info">ยกเลิกแล้ว</div>')}catch(e){alertBox(e.message)}busy=false};
+}
+/* ---------- รูปงาน (QC+Planing) ----------
+   ถ่ายหรือเลือกจากเครื่อง → ดูก่อน กด ✕ เอาออกได้ → กดส่ง (ย่อรูปในมือถือก่อน ประมาณ 0.3 MB) · ส่งไม่ผ่านกดส่งซ้ำได้ ไม่ได้รูปซ้ำ */
+const QC=8,PH_MAX=1600;
+let view="",phQ=[],phBusy=false; /* phQ = {id,job,ps,src,url,st:"new"|"up"|"bad"|"ok",err} */
+const phHas=(j,p)=>(j.photos||[]).some(x=>!x.ps.length||x.ps.includes(p));
+const phLack=(j,sp)=>j.photoMust?sp.filter(x=>!phHas(j,x.p)):[]; /* ส่วนที่ยังไม่มีรูป (Apps Script ตัวเดิม = ไม่บังคับ) */
+function phPanel(j,ps,lack){
+  if(!j.photoOk)return"";
+  const q=phQ.filter(x=>x.job===j.id&&x.st!=="ok"),up=phQ.filter(x=>x.job===j.id&&x.st==="ok"),n=j.photos.length,wait=q.filter(x=>x.st!=="up").length,tag=x=>j.multi&&x.ps.length?"ส่วน "+x.ps.join(", "):"";
+  const mine=x=>x.mine&&Date.now()-x.at<6e5;
+  return`<div class="card phc${lack.length?" need":""}" id="phcard" data-ps="${ps.join(",")}"><b>📷 รูปงาน${n?" · ส่งแล้ว "+n+" รูป":""}</b>
+    ${lack.length?`<div style="color:#92400e;font-size:14px;margin-top:2px">ต้องมีรูปอย่างน้อย 1 รูป${j.multi?" ของแต่ละส่วน (ยังขาด ส่วน "+lack.map(x=>x.p).join(", ")+")":""} จึงจะกด ✓ เสร็จ ได้</div>`:""}
+    ${j.multi?`<div class="mu" style="margin-top:4px">รูปที่ถ่ายตอนนี้ = ส่วน ${ps.join(", ")}</div>`:""}
+    <input type="file" id="phcam" accept="image/*" capture="environment" hidden><input type="file" id="phgal" accept="image/*" multiple hidden>
+    <div class="phb"><button class="btn" id="phb1">📷 ถ่ายรูป</button><button class="btn" id="phb2">🖼 เลือกจากเครื่อง</button></div>
+    ${q.length?`<div class="phg">${q.map(x=>`<div class="pht${x.st==="bad"?" bad":""}"><img src="${x.url}" alt="">${x.st==="up"?"":`<button class="phx" data-x="${x.id}" aria-label="เอาออก">✕</button>`}<span class="t">${x.st==="up"?"กำลังส่ง…":x.st==="bad"?"ส่งไม่ผ่าน":"ยังไม่ได้ส่ง"}${tag(x)?" · "+tag(x):""}</span></div>`).join("")}</div>
+      ${q.some(x=>x.err)?`<div class="msg err" style="margin-top:8px">${esc(q.find(x=>x.err).err)}</div>`:""}
+      <button class="big b" id="phsend" style="margin-top:10px"${phBusy?" disabled":""}>${phBusy?"กำลังส่งรูป…":"📤 ส่งรูป "+wait+" รูป"}</button>`:""}
+    ${n?`<div class="phg">${j.photos.slice().reverse().slice(0,12).map(x=>{const u=up.find(y=>y.id===x.id);return`<div class="pht ok" data-v="${esc(x.id)}">${u?`<img src="${u.url}" alt="">`:`<span>🖼<br>${esc(x.by)}<br>กดดูรูป</span>`}${mine(x)?`<button class="phx" data-d="${esc(x.id)}" aria-label="ลบรูปนี้">✕</button>`:""}<span class="t">✓ ${fmt(x.at)}${tag(x)?" · "+tag(x):""}</span></div>`}).join("")}</div>`:""}
+    ${n>12?`<div class="mu" style="margin-top:6px">แสดง 12 รูปล่าสุด ดูทั้งหมดได้บนคอม</div>`:""}</div>`;
+}
+const phRe=job=>{if(view!=="job"||!cur||cur.id!==job||!document.getElementById("phcard"))return;const y=window.scrollY;jobView();window.scrollTo(0,y)};
+/* ย่อรูป: ด้านยาวไม่เกิน 1600 จุด · หมุนตามที่ถ่ายให้ถูก */
+function phShrink(f){return new Promise((ok,no)=>{
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{try{const k=Math.min(1,PH_MAX/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*k)||1;c.height=Math.round(im.naturalHeight*k)||1;
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    let q=.78,d=c.toDataURL("image/jpeg",q);while(d.length>7e5&&q>.45){q-=.11;d=c.toDataURL("image/jpeg",q)}
+    c.width=c.height=1;URL.revokeObjectURL(u);d.startsWith("data:image/jpeg")?ok(d):no(new Error("ย่อรูปไม่ได้"))}catch(e){no(e)}};
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("เปิดรูปนี้ไม่ได้"))};im.src=u})}
+const phId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10).padEnd(8,"0");
+async function phPick(files,src,job,ps){
+  let bad=0;for(const f of files){try{phQ.push({id:phId(),job,ps,src,url:await phShrink(f),st:"new"})}catch(e){bad++}}
+  phRe(job);if(bad)alertBox("เปิดรูปไม่ได้ "+bad+" รูป ลองถ่ายใหม่");
+}
+async function phSend(job){
+  if(phBusy)return;phBusy=true;const a=phQ.filter(x=>x.job===job&&(x.st==="new"||x.st==="bad"));for(const x of a){x.st="up";x.err=""}phRe(job);
+  for(const x of a){
+    try{const r=await api("photoAdd",{job,id:x.id,ps:x.ps,src:x.src,data:x.url.slice(x.url.indexOf(",")+1)});x.st="ok";if(cur&&cur.id===job)cur.photos=r.photos}
+    catch(e){x.st="bad";x.err=e.message}
+    phRe(job);
+  }
+  phBusy=false;phRe(job);
+}
+function phFull(url){const d=document.createElement("div");d.id="phfull";d.innerHTML='<button class="phx" aria-label="ปิด">✕</button>'+(url?`<img src="${url}" alt="">`:'<div class="spin"></div>');d.onclick=()=>d.remove();document.body.append(d);return d}
+function phBind(j){
+  const $=id=>document.getElementById(id);if(!$("phcard"))return;
+  const ps=$("phcard").dataset.ps.split(",").filter(Boolean).map(Number);
+  $("phb1").onclick=()=>$("phcam").click();$("phb2").onclick=()=>$("phgal").click();
+  $("phcam").onchange=e=>phPick([...e.target.files],"c",j.id,ps);$("phgal").onchange=e=>phPick([...e.target.files],"g",j.id,ps);
+  if($("phsend"))$("phsend").onclick=()=>phSend(j.id);
+  document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{phQ=phQ.filter(x=>x.id!==b.dataset.x);phRe(j.id)});
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=async e=>{e.stopPropagation();if(busy||!confirm("ลบรูปนี้ ?"))return;busy=true;try{const r=await api("photoDel",{job:j.id,id:b.dataset.d});cur.photos=r.photos;phRe(j.id)}catch(x){alertBox(x.message);window.scrollTo(0,0)}busy=false});
+  document.querySelectorAll("[data-v]").forEach(b=>b.onclick=async()=>{const u=phQ.find(x=>x.id===b.dataset.v),d=phFull(u&&u.url);if(u)return;
+    try{const r=await api("photoGet",{job:j.id,id:b.dataset.v});if(r.gone)throw new Error("รูปนี้เก็บในโฟลเดอร์งานบนคอมแล้ว ดูได้จากคอม");const v={id:b.dataset.v,job:j.id,ps:[],url:"data:image/jpeg;base64,"+r.data,st:"ok"};phQ.push(v);d.querySelector(".spin").outerHTML=`<img src="${v.url}" alt="">`;phRe(j.id)}
+    catch(x){d.remove();alertBox(x.message);window.scrollTo(0,0)}});
 }
 /* ---------- งานพิเศษ: ทำสี / ส่งชุบ / ส่ง MC ---------- */
 const SP_I={paint:"🎨",plate:"🧪",mc:"🔩"};
